@@ -1,0 +1,48 @@
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout';
+import { Home } from './pages/Home';
+import { Courses, ThemePage } from './pages/Courses';
+import { ChapterPage } from './pages/Chapter';
+import { RetenirPage } from './pages/Retenir';
+import { ReviserHub, ExplorerHub } from './pages/Hubs';
+import { FlashcardsPage } from './pages/Flashcards';
+import { PracticePage } from './pages/Practice';
+import { ExamsPage } from './pages/Exams';
+import { ExamRunPage } from './pages/ExamRun';
+import { ExamResultPage } from './pages/ExamResult';
+import { DailyPage } from './pages/Daily';
+import { TimelinePage } from './pages/Timeline';
+import { MapsPage } from './pages/Maps';
+import { InstitutionsPage } from './pages/Institutions';
+import { ProgressPage } from './pages/Progress';
+import { SourcesPage } from './pages/Sources';
+
+export function App() {
+  return (
+    <HashRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Home />} />
+          <Route path="cours" element={<Courses />} />
+          <Route path="cours/:themeId" element={<ThemePage />} />
+          <Route path="fiche/:chapterId" element={<ChapterPage />} />
+          <Route path="retenir" element={<RetenirPage />} />
+          <Route path="reviser" element={<ReviserHub />} />
+          <Route path="explorer" element={<ExplorerHub />} />
+          <Route path="flashcards" element={<FlashcardsPage />} />
+          <Route path="entrainement" element={<PracticePage />} />
+          <Route path="examens" element={<ExamsPage />} />
+          <Route path="examen/:examId" element={<ExamRunPage />} />
+          <Route path="resultat/:resultId" element={<ExamResultPage />} />
+          <Route path="revision-du-jour" element={<DailyPage />} />
+          <Route path="frise" element={<TimelinePage />} />
+          <Route path="cartes" element={<MapsPage />} />
+          <Route path="institutions" element={<InstitutionsPage />} />
+          <Route path="progression" element={<ProgressPage />} />
+          <Route path="sources" element={<SourcesPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </HashRouter>
+  );
+}

@@ -1,0 +1,184 @@
+import { Link } from 'react-router-dom';
+import { MeterList } from '../components/charts';
+import { CHAPTERS } from '../data/chapters';
+import { QUESTIONS } from '../data/questions';
+import { EXAM_RULES, THEMES } from '../data/themes';
+import { chaptersRead, dueCards, estimatedScore, globalAcc, themeAcc, weakChapters } from '../lib/stats';
+import { getState, streak, today, useStore } from '../lib/store';
+import { CHAPTER_BY_ID } from '../data/chapters';
+
+const SHORTCUTS = [
+  { to: '/cours', icon: '📚', title: 'Cours et fiches', text: '24 fiches de révision, chapitre par chapitre' },
+  { to: '/retenir', icon: '⭐', title: 'À retenir absolument', text: 'Dates, personnages, chiffres, définitions' },
+  { to: '/flashcards', icon: '🃏', title: 'Flashcards', text: 'Mémorisation avec répétition espacée' },
+  { to: '/entrainement', icon: '✅', title: 'QCM d’entraînement', text: 'Par chapitre, thème, liste officielle…' },
+  { to: '/frise', icon: '🕰️', title: 'Frise chronologique', text: 'Les grandes dates de l’histoire de France' },
+  { to: '/cartes', icon: '🗺️', title: 'Cartes interactives', text: 'Régions, fleuves, villes, outre-mer' },
+  { to: '/institutions', icon: '🏛️', title: 'Schémas des institutions', text: 'Qui fait quoi ? Qui élit qui ?' },
+  { to: '/examens', icon: '⏱️', title: 'Examens blancs', text: '40 questions en 45 minutes' },
+];
+
+export function Home() {
+  const state = useStore((s) => s);
+  const est = estimatedScore(state);
+  const g = globalAcc(state);
+  const due = dueCards(state).length;
+  const doneToday = !!state.days[today()]?.s;
+  const str = streak(state.days);
+  const weak = weakChapters(state, 3);
+  const attempt = state.attempt;
+  const lastExam = state.exams[state.exams.length - 1];
+
+  return (
+    <div className="stack">
+      <header className="page-head fade-in">
+        <div className="eyebrow">Examen civique · naturalisation</div>
+        <h1>Préparez votre examen civique</h1>
+        <p>
+          {EXAM_RULES.questions} questions à choix multiple en {EXAM_RULES.minutes} minutes maximum : {EXAM_RULES.connaissance} questions de connaissances et {EXAM_RULES.situation}{' '}
+          mises en situation. Il faut au moins {EXAM_RULES.passScore} bonnes réponses ({EXAM_RULES.passPercent} %) pour réussir.
+        </p>
+      </header>
+
+      {attempt && (
+        <div className="callout warn row between">
+          <span>
+            <strong>Examen en cours :</strong> {attempt.label} — {Object.values(attempt.answers).filter((a) => a !== null && a !== undefined).length}/{attempt.order.length}{' '}
+            réponses.
+          </span>
+          <Link className="btn small" to={`/examen/${attempt.examId}`}>
+            Reprendre
+          </Link>
+        </div>
+      )}
+
+      <div className="grid cols-2">
+        <section className="card fade-in" aria-labelledby="h-daily">
+          <div className="eyebrow">Révision du jour</div>
+          <h2 id="h-daily">{doneToday ? 'Séance du jour terminée ✓' : `Votre séance de ${state.dailyMinutes} minutes`}</h2>
+          <p className="muted small">
+            Nouvelles notions, flashcards à revoir, vos erreurs récentes et un mini-test de validation, composés automatiquement selon votre progression.
+          </p>
+          <div className="row">
+            <Link className="btn primary" to="/revision-du-jour">
+              {doneToday ? 'Faire une autre séance' : 'Commencer la séance'}
+            </Link>
+            {due > 0 && (
+              <Link className="btn" to="/flashcards?mode=a-revoir">
+                {due} flashcard(s) à revoir
+              </Link>
+            )}
+          </div>
+          <div className="small muted" style={{ marginTop: '0.6rem' }}>
+            {str > 0 ? `🔥 ${str} jour(s) de révision d’affilée` : 'Révisez un peu chaque jour pour mieux mémoriser.'}
+          </div>
+        </section>
+
+        <section className="card fade-in" aria-labelledby="h-score">
+          <div className="eyebrow">Où en êtes-vous ?</div>
+          <h2 id="h-score" className="sr-only">
+            Score estimé
+          </h2>
+          {lastExam ? (
+            <>
+              <div className="hero-figure">
+                {lastExam.score}
+                <span style={{ fontSize: '1.4rem', color: 'var(--ink-3)' }}>/{lastExam.total}</span>
+              </div>
+              <div className="muted small">
+                au dernier examen blanc ({lastExam.label}) — {lastExam.score >= EXAM_RULES.passScore ? 'réussi ✓' : `seuil : ${EXAM_RULES.passScore}`}
+              </div>
+            </>
+          ) : est !== null ? (
+            <>
+              <div className="hero-figure">
+                ≈ {est}
+                <span style={{ fontSize: '1.4rem', color: 'var(--ink-3)' }}>/40</span>
+              </div>
+              <div className="muted small">score estimé d’après vos réponses aux QCM (seuil : {EXAM_RULES.passScore})</div>
+            </>
+          ) : (
+            <>
+              <div className="hero-figure" style={{ color: 'var(--ink-3)' }}>
+                —/40
+              </div>
+              <div className="muted small">Répondez à quelques questions dans chaque thème, ou passez un examen blanc, pour obtenir une estimation.</div>
+            </>
+          )}
+          <div className="grid tiles" style={{ marginTop: '0.9rem' }}>
+            <div className="stat">
+              <span className="label">Fiches lues</span>
+              <span className="value">
+                {chaptersRead(state)}/{CHAPTERS.length}
+              </span>
+            </div>
+            <div className="stat">
+              <span className="label">Questions vues</span>
+              <span className="value">
+                {g.seen}/{QUESTIONS.length}
+              </span>
+            </div>
+            <div className="stat">
+              <span className="label">Réussite</span>
+              <span className="value">{g.rate === null ? '—' : `${Math.round(g.rate * 100)} %`}</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section className="card fade-in" aria-labelledby="h-themes">
+        <div className="row between">
+          <h2 id="h-themes">Réussite par thème</h2>
+          <Link className="small" to="/progression">
+            Voir toute ma progression →
+          </Link>
+        </div>
+        <MeterList
+          caption="Taux de bonnes réponses par thème"
+          mark={0.8}
+          markLabel="Seuil de réussite de l’examen (80 %)"
+          rows={THEMES.map((t) => {
+            const a = themeAcc(state, t.id);
+            return {
+              label: `${t.icon} ${t.short}`,
+              value: a.rate,
+              detail: a.answers ? `${a.correct} bonnes réponses sur ${a.answers} — ${a.seen}/${a.total} questions vues` : 'Pas encore de réponse',
+              to: `/cours/${t.id}`,
+            };
+          })}
+        />
+        {weak.length > 0 && (
+          <div className="callout" style={{ marginTop: '1rem' }}>
+            <strong>À renforcer :</strong>{' '}
+            {weak.map((w, i) => (
+              <span key={w.id}>
+                {i > 0 && ' · '}
+                <Link to={`/fiche/${w.id}`}>{CHAPTER_BY_ID[w.id].title}</Link>
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="h-go">
+        <h2 id="h-go">Tous les outils</h2>
+        <div className="grid cols-4">
+          {SHORTCUTS.map((s) => (
+            <Link key={s.to} to={s.to} className="card theme-card" style={{ ['--tc' as string]: 'var(--primary)' }}>
+              <span className="theme-icon" aria-hidden>
+                {s.icon}
+              </span>
+              <strong>{s.title}</strong>
+              <span className="small muted">{s.text}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <p className="tiny muted">
+        Contenu construit à partir du <Link to="/sources">Livret du citoyen (édition 2026)</Link> et des ressources officielles. Progression enregistrée uniquement sur cet appareil
+        {getState().exams.length ? ` · ${getState().exams.length} examen(s) blanc(s) passé(s)` : ''}.
+      </p>
+    </div>
+  );
+}
