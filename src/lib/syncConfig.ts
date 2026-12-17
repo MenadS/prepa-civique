@@ -5,6 +5,6 @@
  * Laissez-les vides pour désactiver la synchronisation.
  */
 export const SYNC_CONFIG = {
-  projectId: '',
-  apiKey: '',
+  projectId: 'prepa-civique-2942a',
+  apiKey: 'AIzaSyBYA1_Qx5Gxyy5PraBPh_lVi_KOD3xNUvA',
 };
