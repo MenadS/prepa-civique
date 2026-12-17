@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Tests de bout en bout à deux joueurs (OA sur un iPhone simulé, JSK sur un Android simulé),
+# contre les émulateurs Firebase locaux : rien n'est envoyé au vrai projet.
+#
+# Prérequis : Java 21+ (25+ pour firebase-tools 16), Playwright avec Chromium
+#   (npm i -g playwright && npx playwright install chromium).
+# Dans un premier terminal :   npm run emulators
+# Dans un second terminal  :   npm run test:e2e            (ou : npm run test:e2e -- daily)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+OUT="$ROOT/tests/e2e/out"
+mkdir -p "$OUT/shots"
+AUTH=http://127.0.0.1:9099
+FS=http://127.0.0.1:8080
+curl -sf "$AUTH/" > /dev/null || { echo "Émulateurs absents : lancer « npm run emulators » d'abord."; exit 1; }
+
+# Base vide et comptes de test (mots de passe propres à l'émulateur).
+curl -sf -X DELETE "$FS/emulator/v1/projects/demo-prepa/databases/(default)/documents" > /dev/null
+curl -sf -X DELETE "$AUTH/emulator/v1/projects/demo-prepa/accounts" > /dev/null
+for who in oa jsk; do
+  curl -sf -H 'Content-Type: application/json' \
+    -d "{\"email\":\"$who@joueurs.invalid\",\"password\":\"test-$who-2026\",\"returnSecureToken\":true}" \
+    "$AUTH/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo" > /dev/null
+done
+
+# Version de l'application branchée sur les émulateurs.
+(cd "$ROOT" && VITE_FIREBASE_EMULATOR=127.0.0.1 npx vite build --outDir "$OUT/dist" --emptyOutDir > /dev/null)
+
+cd "$ROOT/tests/e2e"
+FILTER="${1:-}"
+status=0
+if [ -z "$FILTER" ]; then
+  node battle.cjs "$OUT/dist" "$OUT/shots" || status=1
+  node more.cjs "$OUT/dist" "$OUT/shots" || status=1
+  node regress.cjs "$OUT/dist" "$OUT/shots" || status=1
+else
+  node more.cjs "$OUT/dist" "$OUT/shots" "$FILTER" || status=1
+fi
+exit $status

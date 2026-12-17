@@ -1,0 +1,59 @@
+PRÉPA CIVIQUE 2 – COLLABORATIVE EDITION
+Projet Android complet (Capacitor 9) — prêt à compiler
+=======================================================
+
+Ce dossier contient tout ce qu'il faut pour reconstruire l'APK, sans Node.js :
+  app/                        l'application Android (Java + ressources)
+  app/src/main/assets/public  la version web de l'application, déjà compilée
+  capacitor-android/          la bibliothèque Capacitor (licence MIT), incluse
+  gradlew, gradlew.bat        l'outil de compilation (télécharge Gradle au 1er lancement)
+
+Identifiant : app.prepacivique.collab — version 2.0 (code 3).
+Elle s'installe À CÔTÉ de la première application (app.prepacivique.examen),
+sans la remplacer.
+
+PRÉREQUIS
+---------
+1. JDK 21 (par exemple Eclipse Temurin 21).
+2. SDK Android avec la plateforme « Android 37 » et les build-tools 37.
+   Le plus simple : installer Android Studio, qui fournit les deux.
+3. Une connexion Internet au premier lancement (Gradle et ses dépendances).
+
+COMPILER AVEC ANDROID STUDIO
+----------------------------
+File > Open… > choisir ce dossier > attendre la synchronisation Gradle >
+Build > Build App Bundle(s) / APK(s) > Build APK(s).
+L'APK est créé dans app/build/outputs/apk/debug/app-debug.apk
+
+COMPILER EN LIGNE DE COMMANDE
+-----------------------------
+Indiquer l'emplacement du SDK, soit avec la variable ANDROID_HOME, soit dans
+un fichier local.properties à la racine de ce dossier :
+    sdk.dir=C\:\\Users\\VOUS\\AppData\\Local\\Android\\Sdk      (Windows)
+    sdk.dir=/home/vous/Android/Sdk                               (Linux / macOS)
+Puis :
+    Windows :        gradlew.bat assembleDebug
+    Linux / macOS :  ./gradlew assembleDebug
+
+INSTALLER SUR UN TÉLÉPHONE ANDROID (Samsung…)
+---------------------------------------------
+Copier app-debug.apk sur le téléphone, l'ouvrir, autoriser « Installer des
+applications inconnues » pour l'application qui l'ouvre (Mes fichiers,
+Chrome…), puis Installer.
+
+METTRE À JOUR LE CONTENU WEB
+----------------------------
+Le code source complet (React + TypeScript) est dans le dépôt GitHub de la V2,
+branche « source ». Après une modification :
+    npm install
+    npm run apk
+reconstruit la version web, la copie dans le projet Android et produit l'APK.
+Pour mettre à jour ce dossier autonome, recopier ensuite le contenu de
+dist-android/ dans app/src/main/assets/public/.
+Avant de distribuer une nouvelle version, augmenter versionCode et versionName
+dans app/build.gradle.
+
+SERVEUR
+-------
+Le mode collaboratif utilise le projet Firebase « prepa-civique-2942a »
+(offre gratuite Spark). Voir docs/V2-MAINTENANCE.md dans le dépôt.

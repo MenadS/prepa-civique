@@ -52,7 +52,12 @@ export interface State {
   dailyMinutes: 15 | 20 | 30;
 }
 
-const KEY = 'examen-civique:v1';
+// Version 2 : clés de stockage distinctes de la V1 (« examen-civique:v1 »), qui reste intacte.
+// Chaque joueur connecté a sa propre progression sur l'appareil ; « invité » = personne de connecté.
+export const V1_KEY = 'examen-civique:v1';
+const BASE_KEY = 'prepa-civique-v2:progress';
+let KEY = BASE_KEY;
+let profile: string | null = null;
 
 const EMPTY: State = { v: 1, cards: {}, q: {}, exams: [], attempt: null, days: {}, read: {}, dailyMinutes: 20 };
 
@@ -79,6 +84,31 @@ function commit(next: State) {
     /* stockage indisponible : on continue en mémoire */
   }
   listeners.forEach((l) => l());
+}
+
+/** Change de profil (joueur connecté ou invité) : la progression affichée devient celle de ce profil. */
+export function setProfile(id: string | null) {
+  if (id === profile) return;
+  profile = id;
+  KEY = id ? `${BASE_KEY}:${id}` : BASE_KEY;
+  state = load();
+  listeners.forEach((l) => l());
+}
+
+export function currentProfile(): string | null {
+  return profile;
+}
+
+/** Progression enregistrée sous une autre clé (V1, ou progression « invité » de cet appareil), sans la modifier. */
+export function readStored(key: 'v1' | 'guest'): State | null {
+  try {
+    const raw = localStorage.getItem(key === 'v1' ? V1_KEY : BASE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<State>;
+    return parsed.v === 1 ? ({ ...EMPTY, ...parsed } as State) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Être prévenu de chaque modification de la progression (utilisé par la synchronisation). */

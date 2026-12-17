@@ -20,7 +20,7 @@ export interface SyncStatus {
   error?: string;
 }
 
-const KEY = 'examen-civique:sync';
+const KEY = 'prepa-civique-v2:sync'; // V2 : distinct du code de la V1
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // base 32 de Crockford (sans I, L, O, U)
 const CODE_LENGTH = 12;
 
@@ -200,8 +200,15 @@ let running: Promise<void> | null = null;
 let again = false;
 let applying = false;
 
+// Quand un joueur est connecté, sa progression suit son compte : le code de synchronisation est mis en pause.
+let paused = false;
+export function setSyncPaused(value: boolean) {
+  paused = value;
+  if (!value && status.code) void syncNow();
+}
+
 export function syncNow(): Promise<void> {
-  if (!syncConfigured || !status.code) return Promise.resolve();
+  if (!syncConfigured || !status.code || paused) return Promise.resolve();
   if (running) {
     again = true;
     return running;

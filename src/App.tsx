@@ -16,6 +16,12 @@ import { MapsPage } from './pages/Maps';
 import { InstitutionsPage } from './pages/Institutions';
 import { ProgressPage } from './pages/Progress';
 import { SourcesPage } from './pages/Sources';
+import { Ensemble } from './pages/collab/Ensemble';
+import { NewSession } from './pages/collab/NewSession';
+import { SessionPage } from './pages/collab/SessionPage';
+import { Scoreboard } from './pages/collab/Scoreboard';
+import { Profile } from './pages/collab/Profile';
+import { Games, SoloGame } from './pages/collab/Games';
 
 export function App() {
   return (
@@ -28,6 +34,13 @@ export function App() {
           <Route path="fiche/:chapterId" element={<ChapterPage />} />
           <Route path="retenir" element={<RetenirPage />} />
           <Route path="reviser" element={<ReviserHub />} />
+          <Route path="ensemble" element={<Ensemble />} />
+          <Route path="ensemble/nouveau/:kind" element={<NewSession />} />
+          <Route path="ensemble/session/:id" element={<SessionPage />} />
+          <Route path="ensemble/tableau" element={<Scoreboard />} />
+          <Route path="profil" element={<Profile />} />
+          <Route path="jeux" element={<Games />} />
+          <Route path="jeux/:kind" element={<SoloGame />} />
           <Route path="explorer" element={<ExplorerHub />} />
           <Route path="flashcards" element={<FlashcardsPage />} />
           <Route path="entrainement" element={<PracticePage />} />

@@ -1,0 +1,162 @@
+# Prépa Civique 2 – Collaborative Edition : architecture, déploiement et maintenance
+
+## 1. Vue d’ensemble
+
+La V2 est une **évolution du code de la V1**, et non une nouvelle application : toutes les pages, données et fonctions de la V1 sont conservées à l’identique. Elle y ajoute un mode collaboratif temps réel pour deux joueurs.
+
+| | V1 | V2 |
+|---|---|---|
+| Dépôt | `MenadS/prepa-civique` (branche `source` = code, `main` = site) | `MenadS/prepa-civique-v2` (mêmes conventions) |
+| Site | https://menads.github.io/prepa-civique/ | https://menads.github.io/prepa-civique-v2/ |
+| APK | `app.prepacivique.examen` 1.1 | `app.prepacivique.collab` 2.0 |
+| Stockage local | `examen-civique:v1`, `examen-civique:sync` | clés préfixées `prepa-civique-v2:` |
+| Cache hors connexion | `examen-civique-*` | `prepa-civique-collab-*` |
+
+Les deux sites partagent le domaine `menads.github.io`. Ils restent indépendants grâce aux préfixes ci-dessus : la V2 ne lit la progression de la V1 que si le joueur le demande (« Reprendre ma progression » dans Profil), et chaque service worker ne gère que son propre dossier et ses propres caches.
+
+**Technologies** : React 18, TypeScript, Vite 5, React Router (HashRouter) ; Firebase (Authentication + Cloud Firestore, SDK JavaScript 13) ; Capacitor 9 pour Android ; Vitest pour les tests.
+
+**Coût** : offre gratuite Firebase **Spark**, sans carte bancaire. Deux joueurs restent très loin des quotas gratuits (50 000 lectures et 20 000 écritures par jour pour Firestore).
+
+## 2. Organisation du code
+
+```
+src/
+  data/            contenus pédagogiques (V1, inchangés) : chapitres, questions, frise, cartes…
+  lib/             logique V1 : store.ts (progression), srs.ts (répétition espacée), sync.ts (synchro par code)
+                   + theme.ts (V2 : 8 thèmes, un par joueur)
+  pages/           pages V1 (inchangées dans leur fonctionnement)
+  pages/collab/    pages V2 : Ensemble (accueil Duo), NewSession, SessionPage (salle d’attente, jeu,
+                   résultats, discussion), Games (jeux solo), Scoreboard, Profile, Login
+  collab/          cœur V2 :
+    players.ts       la liste des joueurs (OA, JSK)
+    firebase.ts      initialisation Firebase (cache local persistant, émulateurs en test)
+    auth.ts          connexion / déconnexion / mot de passe
+    presence.ts      « en ligne / hors ligne », activité, horloge du serveur
+    sessions.ts      invitations, salles d’attente, questions, réponses, fin de partie
+    content.ts       génération des questions des jeux à partir des données V1
+    kinds.ts         les 8 types de parties et leurs réglages par défaut
+    scoring.ts       calcul des résultats, classement, séries, badges, messages
+    results.ts       historique (avec cache local)
+    progressSync.ts  progression personnelle (fiches, flashcards…) liée au compte
+    notify.ts        son, vibration, notification système
+    InviteCenter.tsx bandeau d’invitation visible sur toutes les pages
+    ui.tsx           emblèmes OA/JSK (dessins originaux), chrono, lecteur de question…
+firestore.rules    règles de sécurité (V1 + V2) : c’est le « serveur » de l’application
+tests/rules.test.ts  tests des règles (émulateur Firestore)
+tests/e2e/         tests de bout en bout à deux joueurs (Playwright + émulateurs)
+android/           projet Android (Capacitor)
+scripts/           création du ZIP Android autonome
+```
+
+## 3. Le serveur : Firebase
+
+### 3.1 Pourquoi Firebase
+- Synchronisation **temps réel** (écouteurs Firestore) : invitations, présence, réponses et scores apparaissent en une fraction de seconde chez l’autre joueur.
+- **Fonctionne hors connexion** : les écritures sont mises en file et envoyées au retour du réseau ; les données déjà lues restent disponibles.
+- Authentification intégrée, règles de sécurité exécutées **sur le serveur**, et gratuit à cette échelle.
+- Déjà utilisé par la synchronisation de la V1 : un seul projet à gérer.
+
+### 3.2 Configuration
+- Projet : `prepa-civique-2942a`. Configuration web (publique par nature) : `src/lib/syncConfig.ts`.
+- Authentication : fournisseur **Adresse e-mail/Mot de passe** activé ; comptes `oa@joueurs.invalid` et `jsk@joueurs.invalid` (voir `docs/V2-GUIDE.md` §2).
+- Firestore : règles = fichier `firestore.rules` (console → Firestore Database → Règles → coller → Publier). Aucun index composite n’est nécessaire.
+
+### 3.3 Modèle de données
+
+| Chemin | Contenu | Qui peut écrire |
+|---|---|---|
+| `players/{id}` | nom, thème, présence (`lastSeen` = heure du serveur), activité en cours | le joueur lui-même |
+| `players/{id}/private/progress` | progression personnelle (fiches, flashcards, QCM) | le joueur lui-même, seul à la lire |
+| `sessions/{sid}` | une partie : type, mode, hôte, joueurs, réglages, questions, état (`invited`, `lobby`, `running`, `finished`, `declined`, `cancelled`), question en cours | les deux joueurs de la partie, selon des transitions précises |
+| `sessions/{sid}/answers/{joueur}_{n}` | une réponse : choix, juste ou non, heure du serveur | le joueur, une seule fois par question |
+| `sessions/{sid}/runs/{joueur}` | début et fin de partie d’un joueur (challenges) | le joueur |
+| `sessions/{sid}/messages/{m}` | discussion | les deux joueurs |
+| `progressions/{empreinte}` | synchronisation par code de la V1 | inchangé |
+
+Les identifiants de partie commencent par un horodatage inversé : l’ordre naturel des documents est donc « du plus récent au plus ancien », sans index.
+
+### 3.4 Ce que les règles garantissent
+- Seuls les comptes de la liste peuvent lire ou écrire quoi que ce soit de la V2 ; chacun n’écrit que **son** profil, **ses** réponses, **sa** progression.
+- Une partie n’est visible que par ses deux joueurs.
+- Une réponse ne peut être écrite **qu’une fois**, avec l’heure du serveur, seulement pendant la partie et dans le temps imparti (plus une petite marge réseau) ; elle n’est plus modifiable ensuite.
+- Le champ « juste / faux » d’une réponse est **vérifié par le serveur** contre la bonne réponse enregistrée dans la partie : un joueur ne peut pas se déclarer juste.
+- Les scores ne sont **jamais stockés** : ils sont recalculés à partir des réponses par chaque appareil (`scoring.ts`), qui obtient donc le même résultat. Il n’y a pas de score à falsifier.
+- Les changements d’état d’une partie (accepter, démarrer, passer à la question suivante, terminer) ne sont permis qu’au bon moment (par exemple : démarrer seulement si les deux joueurs sont prêts ; passer à la question suivante seulement si les deux ont répondu ou si le temps est écoulé).
+
+### 3.5 Limites connues (offre gratuite)
+- **Les questions et leurs réponses sont dans l’application** (elles servent aussi aux révisions hors connexion). Une personne capable de lire le code JavaScript pourrait donc retrouver une bonne réponse pendant un match. Le supprimer demanderait des Cloud Functions, donc l’offre payante Blaze. Pour un usage entre amis, ce risque est acceptable.
+- **Pas de notification quand l’application est complètement fermée** : il faudrait Firebase Cloud Messaging déclenché par une Cloud Function (offre Blaze). Les invitations s’affichent dès l’ouverture, et en notification si l’application est en arrière-plan avec les notifications autorisées.
+- En challenge différé, il n’y a pas de limite de temps stricte par question, seulement la durée totale et l’expiration de la partie (7 jours).
+- L’historique affiché porte sur les 150 dernières parties.
+
+## 4. Développer
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+L’application est alors servie sur http://localhost:5173 et utilise le vrai projet Firebase.
+
+Pour travailler **sans toucher aux vraies données**, utiliser les émulateurs Firebase (Java 21 minimum, 25 pour firebase-tools 16) :
+
+```bash
+npm run emulators
+```
+
+```bash
+VITE_FIREBASE_EMULATOR=127.0.0.1 npm run dev
+```
+
+## 5. Tester
+
+| Commande | Ce qui est vérifié |
+|---|---|
+| `npm test` | données pédagogiques V1, synchronisation V1, génération des questions des jeux, calcul des scores et badges (41 tests) |
+| `npm run test:rules` | règles de sécurité Firestore sur l’émulateur (19 scénarios : accès, invitations, réponses, délais, triche) |
+| `npm run test:e2e` | avec `npm run emulators` lancé à côté : deux navigateurs (iPhone et Android simulés) jouent réellement ensemble — Quiz Battle, challenge immédiat avec coupure réseau, challenge différé, préparation collective, « Qui répond le plus vite ? », défi du jour, puis non-régression de toutes les pages V1 (clair, sombre, 8 thèmes, ordinateur, petit écran). Nécessite Playwright et Chromium. |
+| `npx tsc --noEmit -p .` | typage TypeScript |
+
+## 6. Publier une mise à jour
+
+### 6.1 Site web (GitHub Pages)
+1. `npm run build` : produit `dist/`.
+2. Publier le contenu de `dist/` sur la branche `main` du dépôt `MenadS/prepa-civique-v2` (GitHub Pages : Settings → Pages → « Deploy from a branch » → `main` / racine).
+3. Augmenter le numéro `CACHE` de `public/sw.js` (par exemple `prepa-civique-collab-2`) quand l’enveloppe du site change : les applications installées se mettent à jour à l’ouverture suivante.
+
+Le code source va sur la branche `source` du même dépôt.
+
+### 6.2 Application Android
+1. Dans `android/app/build.gradle`, augmenter `versionCode` (entier) et `versionName`.
+2. `npm run apk` (JDK 21 et SDK Android 37 ; `ANDROID_HOME` ou `android/local.properties`) : APK dans `android/app/build/outputs/apk/debug/app-debug.apk`.
+3. `npm run android:zip` : `release/PrepaCivique2-android.zip`, projet Android autonome compilable sans Node.js.
+
+L’APK est signé avec la clé de débogage de la machine qui le construit. Pour qu’une nouvelle version s’installe **par-dessus** l’ancienne (sans perdre les données locales), il faut la même clé : conserver le fichier `~/.android/debug.keystore` utilisé, ou passer à une clé de publication (`signingConfigs` dans `build.gradle`). Sinon, désinstaller puis réinstaller : la progression liée au compte est conservée sur le serveur.
+
+### 6.3 Règles Firestore
+Après toute modification de `firestore.rules` : `npm run test:rules`, puis coller le fichier dans la console (Firestore → Règles → Publier). Ne jamais retirer le bloc `progressions` : la V1 en dépend.
+
+## 7. Faire évoluer
+
+### Ajouter un joueur
+1. `src/collab/players.ts` : ajouter une entrée (`id` en minuscules, nom court, équipe, thème, couleurs de l’emblème).
+2. `firestore.rules` : ajouter `'<id>@joueurs.invalid'` dans `playerEmails()`, tester, publier.
+3. Console Firebase : créer le compte `<id>@joueurs.invalid`.
+4. Si besoin, un thème dans `src/lib/theme.ts` et `src/styles.css` (bloc `[data-theme='…']`).
+
+Les parties restent des duels : à la création d’un challenge, on choisit l’adversaire parmi les autres joueurs. Le tableau des scores calcule les statistiques de chacun ; son en-tête « OA contre JSK » est à adapter en classement au-delà de deux joueurs.
+
+### Ajouter un type de jeu
+1. `src/collab/content.ts` : un générateur de questions (`itemsFor`).
+2. `src/collab/kinds.ts` : une entrée dans `KINDS` (nom, icône, réglages par défaut, mode `step`, `race` ou `async`).
+3. Si le jeu a une règle de points particulière : `src/collab/scoring.ts` (+ test dans `scoring.test.ts`).
+
+### Ajouter un thème graphique
+`src/lib/theme.ts` (liste `UI_THEMES`) et un bloc `:root[data-theme='…']` dans `src/styles.css` (couleurs principales, surfaces, encres). Vérifier le contraste du texte (4,5:1 minimum).
+
+### Contenus pédagogiques
+Ils sont partagés avec la V1 (`src/data/`). Toute question ajoutée doit garder sa référence de page du Livret ; les tests `src/data/data.test.ts` vérifient la cohérence.

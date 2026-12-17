@@ -4,3 +4,5 @@ dist
 .DS_Store
 *.tsbuildinfo
 dist-android
+release/
+tests/e2e/out/

@@ -6,6 +6,7 @@ import { EXAM_RULES, THEMES } from '../data/themes';
 import { chaptersRead, dueCards, estimatedScore, globalAcc, themeAcc, weakChapters } from '../lib/stats';
 import { getState, streak, today, useStore } from '../lib/store';
 import { CHAPTER_BY_ID } from '../data/chapters';
+import { Emblem } from '../collab/ui';
 
 const SHORTCUTS = [
   { to: '/cours', icon: '📚', title: 'Cours et fiches', text: '24 fiches de révision, chapitre par chapitre' },
@@ -39,6 +40,31 @@ export function Home() {
           mises en situation. Il faut au moins {EXAM_RULES.passScore} bonnes réponses ({EXAM_RULES.passPercent} %) pour réussir.
         </p>
       </header>
+
+      <section className="card v2-banner fade-in" aria-labelledby="h-v2">
+        <div className="v2-emblems" aria-hidden>
+          <Emblem id="oa" size={46} />
+          <span className="v2-vs">VS</span>
+          <Emblem id="jsk" size={46} />
+        </div>
+        <div className="grow">
+          <div className="eyebrow">Version 2 – Collaborative Edition</div>
+          <h2 id="h-v2" style={{ margin: 0 }}>
+            Réviser à deux : OA contre JSK
+          </h2>
+          <p className="small muted" style={{ margin: '0.2rem 0 0' }}>
+            Challenges, Quiz Battle, préparation collective, jeux, défi du jour et tableau des scores.
+          </p>
+        </div>
+        <div className="row">
+          <Link className="btn primary" to="/ensemble">
+            🤝 Mode collaboratif
+          </Link>
+          <Link className="btn" to="/jeux">
+            🎮 Jeux
+          </Link>
+        </div>
+      </section>
 
       {attempt && (
         <div className="callout warn row between">

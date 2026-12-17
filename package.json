@@ -1,7 +1,7 @@
 {
   "name": "examen-civique",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Compagnon de préparation à l'examen civique (naturalisation) construit à partir du Livret du citoyen 2026",
   "scripts": {
@@ -11,17 +11,23 @@
     "apk": "npm run build:android && cd android && ./gradlew assembleDebug",
     "preview": "vite preview",
     "test": "vitest run",
-    "geo": "node scripts/build-geo.mjs"
+    "geo": "node scripts/build-geo.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-rules \"vitest run --config vitest.rules.config.ts\"",
+    "android:zip": "bash scripts/pack-android.sh",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-prepa",
+    "test:e2e": "bash tests/e2e/run.sh"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",
+    "firebase": "^13.5.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.6"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@svg-maps/france.departments": "^2.0.0",
     "@types/d3-geo": "^3.1.1",
     "@types/react": "^18.3.33",
@@ -29,6 +35,7 @@
     "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "^4.7.0",
     "d3-geo": "^3.1.2",
+    "firebase-tools": "^16.0.0",
     "topojson-client": "^3.1.0",
     "typescript": "^5.9.3",
     "vite": "^5.4.21",

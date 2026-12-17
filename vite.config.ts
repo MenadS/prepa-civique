@@ -13,7 +13,8 @@ const androidViewport = (): Plugin => ({
 export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [react(), ...(mode === 'android' ? [androidViewport()] : [])],
-  // Un seul paquet JavaScript (≈ 280 ko compressé) : tout le contenu est disponible hors connexion dès le premier chargement.
-  build: { chunkSizeWarningLimit: 1200, outDir: mode === 'android' ? 'dist-android' : 'dist' },
-  test: { globals: true, environment: 'node' },
+  // Un seul paquet JavaScript (≈ 500 ko compressé, dont ≈ 220 ko pour Firebase) : tout le contenu
+  // est disponible hors connexion dès le premier chargement.
+  build: { chunkSizeWarningLimit: 2000, outDir: mode === 'android' ? 'dist-android' : 'dist' },
+  test: { globals: true, environment: 'node', include: ['src/**/*.test.{ts,tsx}'] },
 }));

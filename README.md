@@ -1,8 +1,18 @@
-# Prépa Civique — compagnon de préparation à l’examen civique (naturalisation)
+# Prépa Civique 2 – Collaborative Edition
 
-Application web (PWA, fonctionne hors connexion) qui transforme le **Livret du citoyen — édition mai 2026** (ministère de l’Intérieur) et les ressources officielles de l’examen civique en parcours d’apprentissage : fiches, QCM, flashcards, examens blancs, frise, cartes et schémas.
+Application web (PWA, fonctionne hors connexion) et Android pour préparer l’**examen civique de la naturalisation** à partir du **Livret du citoyen — édition mai 2026** (ministère de l’Intérieur) et des ressources officielles : fiches, QCM, flashcards, examens blancs, frise, cartes et schémas.
 
-> Application **indépendante et non officielle**. Elle n’est ni éditée ni validée par le ministère de l’Intérieur.
+La **version 2** conserve toute la première application et ajoute un **mode collaboratif** temps réel pour deux joueurs, **OA – Joueur 1** et **JSK – Joueur 2** : challenges immédiats ou différés, Quiz Battle, préparation collective avec discussion, Vrai ou Faux, Devine le terme, Associer, « Qui répond le plus vite ? », défi du jour, tableau des scores, séries et badges, et **8 thèmes graphiques** au choix de chaque joueur (dont OA blanc et bleu ciel, JSK jaune et vert).
+
+| | Site | Android |
+|---|---|---|
+| V1 (inchangée) | https://menads.github.io/prepa-civique/ | `app.prepacivique.examen` |
+| **V2 – Collaborative Edition** | https://menads.github.io/prepa-civique-v2/ | `app.prepacivique.collab` |
+
+- **Guide d’installation et d’utilisation**, création des deux comptes, fonctionnement des challenges : [docs/V2-GUIDE.md](docs/V2-GUIDE.md)
+- **Architecture, serveur Firebase, sécurité, tests, déploiement, mises à jour, ajout de joueurs** : [docs/V2-MAINTENANCE.md](docs/V2-MAINTENANCE.md)
+
+> Application **indépendante et non officielle**. Elle n’est ni éditée ni validée par le ministère de l’Intérieur. Les emblèmes OA et JSK sont des dessins originaux inspirés des couleurs des clubs, pas leurs logos.
 
 ## Contenu
 
@@ -29,7 +39,7 @@ Chaque question renvoie à sa page du Livret et à sa fiche. Les rares réponses
 - **16.7 À retenir absolument** (`/retenir` et dans chaque fiche) : dates, personnages, principes, institutions, chiffres, définitions ; filtres et mode « masquer les réponses ».
 - **Suivi** (`/progression`) : courbe des examens blancs avec la ligne du seuil, réussite par thème, maîtrise des flashcards, calendrier d’activité, sauvegarde / restauration des données.
 
-La progression est stockée dans le navigateur (`localStorage`) ; rien n’est envoyé sur Internet.
+Sans compte, la progression reste dans le navigateur (`localStorage`). Avec un compte joueur (V2) ou un code de synchronisation (V1), elle est aussi enregistrée dans Firebase pour être retrouvée sur les autres appareils.
 
 ## Lancer le projet
 
@@ -57,7 +67,7 @@ Avec un simple code (sans compte ni e-mail), la progression peut être partagée
 
 ## Application Android (APK)
 
-Le dossier `android/` est un projet [Capacitor](https://capacitorjs.com/) qui embarque l’application dans une application Android fonctionnant hors connexion (identifiant `app.prepacivique.examen`, Android 8.0 minimum).
+Le dossier `android/` est un projet [Capacitor](https://capacitorjs.com/) qui embarque l’application dans une application Android fonctionnant hors connexion (V2 : « Prépa Civique 2 », identifiant `app.prepacivique.collab`, Android 8.0 minimum ; elle s’installe à côté de la V1 `app.prepacivique.examen` sans la remplacer).
 
 Prérequis :
 
@@ -71,7 +81,7 @@ Construire l’APK de test (signé avec la clé de débogage) :
 npm run apk
 ```
 
-L’APK est produit dans `android/app/build/outputs/apk/debug/app-debug.apk`. Sous Windows, lancez `npm run build:android`, puis `gradlew.bat assembleDebug` dans le dossier `android`.
+L’APK est produit dans `android/app/build/outputs/apk/debug/app-debug.apk`. `npm run android:zip` crée ensuite `release/PrepaCivique2-android.zip`, le projet Android autonome (bibliothèque Capacitor et version web incluses), compilable sans Node.js. Sous Windows, lancez `npm run build:android`, puis `gradlew.bat assembleDebug` dans le dossier `android`.
 
 `npm run build:android` compile la version web en mode `android` dans `dist-android/` et la copie dans le projet Android. Ce mode diffère de la version web sur deux points :
 
@@ -108,6 +118,7 @@ src/
   lib/             logique : examens, répétition espacée, séance du jour, statistiques, stockage
   components/      QCM, flashcards, graphiques, cartes, schémas, illustrations
   pages/           une page par route
+  collab/, pages/collab/   mode collaboratif V2 (voir docs/V2-MAINTENANCE.md)
 ```
 
 Règle de maintenance : les flashcards sont identifiées par `chapitre#rang` ; ajoutez les nouvelles notions **à la fin** de la liste « à retenir » d’un chapitre pour ne pas décaler le suivi.

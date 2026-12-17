@@ -1,8 +1,13 @@
 rules_version = '2';
-// Règles de sécurité de la synchronisation (voir docs/SYNCHRONISATION.md).
-// Un document par code : progressions/<SHA-256 du code>. Sans le code, impossible de lire ou de lister.
+
+// Règles de sécurité Firestore du projet « prepa-civique-2942a ».
+// Elles servent À LA FOIS à la V1 (synchronisation par code, collection progressions)
+// et à la V2 – Collaborative Edition (joueurs, sessions, réponses).
+// Publication : console Firebase → Firestore Database → Règles → coller ce fichier → Publier.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ───────────── V1 : synchronisation par code (inchangée) ─────────────
     match /progressions/{id} {
       allow get: if id.matches('^[0-9a-f]{64}$');
       allow create, update: if id.matches('^[0-9a-f]{64}$')
@@ -13,6 +18,234 @@ service cloud.firestore {
         && request.resource.data.data.size() < 500000;
       allow list, delete: if false;
     }
+
+    // ───────────── V2 : joueurs autorisés ─────────────
+    // Pour ajouter un joueur : créer son compte (Authentication) puis ajouter son adresse ici
+    // et dans src/collab/players.ts (voir docs/V2-MAINTENANCE.md).
+    function playerEmails() {
+      return ['oa@joueurs.invalid', 'jsk@joueurs.invalid'];
+    }
+    function isPlayer() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email in playerEmails();
+    }
+    function me() {
+      return request.auth.token.email.split('@')[0];
+    }
+    function isPlayerId(p) {
+      return p is string && (p + '@joueurs.invalid') in playerEmails();
+    }
+    function n() {
+      return request.resource.data;
+    }
+
+    // Profil public d’un joueur (nom, thème, présence) : lisible par les joueurs, modifiable par son seul titulaire.
+    match /players/{p} {
+      allow read: if isPlayer();
+      allow create, update: if isPlayer() && p == me()
+        && n().keys().hasOnly(['name', 'theme', 'lastSeen', 'online', 'activity'])
+        && n().name is string && n().name.size() <= 40
+        && n().theme is string && n().theme.size() <= 20
+        && n().online is bool
+        && n().activity is string && n().activity.size() <= 80
+        && n().lastSeen == request.time;
+      allow delete: if false;
+
+      // Progression personnelle (fiches, flashcards, QCM) : visible et modifiable par le joueur seul.
+      match /private/{doc} {
+        allow read: if isPlayer() && p == me();
+        allow create, update: if isPlayer() && p == me() && doc == 'progress'
+          && n().keys().hasOnly(['v', 'data', 'updated'])
+          && n().v == 1
+          && n().data is string && n().data.size() < 500000
+          && n().updated == request.time;
+        allow delete: if false;
+      }
+    }
+
+    // Sessions de jeu à deux : challenge, Quiz Battle, préparation collective, jeux, défi du jour.
+    // mode « step » = tout le monde avance question par question ; « race » = départ commun, chacun à son rythme ;
+    // « async » = challenge différé (chacun joue quand il veut).
+    match /sessions/{sid} {
+      function s() {
+        return resource.data;
+      }
+      function sess() {
+        return get(/databases/$(database)/documents/sessions/$(sid)).data;
+      }
+      function ans(key) {
+        return exists(/databases/$(database)/documents/sessions/$(sid)/answers/$(key));
+      }
+      function runDone(p) {
+        return exists(/databases/$(database)/documents/sessions/$(sid)/runs/$(p))
+          && get(/databases/$(database)/documents/sessions/$(sid)/runs/$(p)).data.finishedAt != null;
+      }
+      function after(t, sec) {
+        return request.time > t + duration.value(sec, 's');
+      }
+      function changed() {
+        return n().diff(s()).affectedKeys();
+      }
+      function fixedFields() {
+        return n().kind == s().kind && n().mode == s().mode && n().host == s().host
+          && n().players == s().players && n().createdAt == s().createdAt && n().expiresAt == s().expiresAt;
+      }
+      function answered(i) {
+        return s().config.answerMode == 'together'
+          ? ans('team_' + string(i))
+          : ans(s().players[0] + '_' + string(i)) && ans(s().players[1] + '_' + string(i));
+      }
+      function canAdvance() {
+        return s().mode == 'step' && (
+          answered(s().current)
+          || (s().config.sec > 0 && after(s().qStart, s().config.sec + 1))
+          || (s().kind == 'collective' && (ans(me() + '_' + string(s().current)) || ans('team_' + string(s().current)))));
+      }
+
+      // Invitation acceptée par l’invité (live → salle d’attente, différé → en cours).
+      function accept() {
+        return s().status == 'invited' && me() != s().host
+          && n().status == (s().mode == 'async' ? 'running' : 'lobby')
+          && changed().hasOnly(['status', 'ready']);
+      }
+      function decline() {
+        return s().status == 'invited' && me() != s().host
+          && n().status == 'declined' && n().endedAt == request.time
+          && changed().hasOnly(['status', 'endedAt']);
+      }
+      function cancel() {
+        return s().status in ['invited', 'lobby']
+          && n().status == 'cancelled' && n().endedAt == request.time
+          && changed().hasOnly(['status', 'endedAt']);
+      }
+      // Salle d’attente : réglages choisis ensemble, chacun indique qu’il est prêt.
+      function lobbyEdit() {
+        return s().status == 'lobby' && n().status == 'lobby'
+          && changed().hasOnly(['config', 'items', 'ready'])
+          && n().config.sec is int && n().config.total is int
+          && n().config.answerMode in ['solo', 'together']
+          && n().items is list && n().items.size() <= 60;
+      }
+      function start() {
+        return s().status == 'lobby' && n().status == 'running'
+          && changed().hasOnly(['status', 'current', 'qStart', 'startedAt', 'items', 'ready', 'config'])
+          && n().startedAt == request.time
+          && n().ready[s().players[0]] == true && n().ready[s().players[1]] == true
+          && n().config.sec is int && n().config.total is int
+          && n().config.answerMode in ['solo', 'together']
+          && n().current == 0 && n().qStart == request.time
+          && n().items is list && n().items.size() > 0 && n().items.size() <= 60;
+      }
+      // Question suivante : seulement quand les deux ont répondu ou que le temps est écoulé.
+      function advance() {
+        return s().status == 'running' && n().status == 'running'
+          && changed().hasOnly(['current', 'qStart', 'proposal'])
+          && n().current == s().current + 1 && n().current < s().items.size()
+          && n().qStart == request.time
+          && canAdvance();
+      }
+      function finishStep() {
+        return s().mode == 'step' && s().status == 'running' && n().status == 'finished'
+          && changed().hasOnly(['status', 'endedAt', 'proposal'])
+          && n().endedAt == request.time
+          && ((s().current == s().items.size() - 1 && canAdvance()) || s().kind == 'collective');
+      }
+      // Réponse commune (préparation collective) : proposition visible par le partenaire avant validation.
+      function propose() {
+        return s().status == 'running' && s().config.answerMode == 'together'
+          && changed().hasOnly(['proposal'])
+          && n().proposal.by == me() && n().proposal.i == s().current;
+      }
+      function finishRun() {
+        return s().mode in ['race', 'async'] && s().status in ['invited', 'running']
+          && n().status == 'finished' && n().endedAt == request.time
+          && changed().hasOnly(['status', 'endedAt'])
+          && ((runDone(s().players[0]) && runDone(s().players[1]))
+            || (s().mode == 'race' && after(s().qStart, s().config.total + 5))
+            || (s().mode == 'async' && request.time > s().expiresAt));
+      }
+
+      allow get: if isPlayer() && (resource == null || me() in resource.data.players);
+      allow list: if isPlayer() && me() in resource.data.players;
+      allow create: if isPlayer()
+        && sid.size() <= 80
+        && n().keys().hasOnly(['kind', 'mode', 'title', 'host', 'players', 'createdAt', 'expiresAt', 'config',
+                               'items', 'status', 'ready', 'current', 'qStart', 'startedAt', 'proposal', 'endedAt', 'rematchOf'])
+        && n().host == me()
+        && n().players is list && n().players.size() == 2
+        && me() in n().players && n().players[0] != n().players[1]
+        && isPlayerId(n().players[0]) && isPlayerId(n().players[1])
+        && n().kind in ['challenge', 'battle', 'collective', 'vf', 'devine', 'associer', 'rapide', 'daily']
+        && n().mode in ['step', 'race', 'async']
+        && n().title is string && n().title.size() <= 80
+        && n().createdAt == request.time
+        && n().expiresAt is timestamp && n().expiresAt <= request.time + duration.value(9, 'd')
+        && n().config is map && n().config.sec is int && n().config.total is int
+        && n().config.answerMode in ['solo', 'together']
+        && n().items is list && n().items.size() <= 60
+        && n().ready is map
+        && n().current == 0 && n().endedAt == null
+        && (sid.matches('^[0-9]{13}-daily-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+-[a-z0-9]+$')
+          ? (n().kind == 'daily' && n().mode == 'async' && n().status == 'running')
+          : (n().kind != 'daily' && n().status == 'invited'));
+      allow update: if isPlayer() && me() in s().players && fixedFields()
+        && (accept() || decline() || cancel() || lobbyEdit() || start() || advance()
+          || finishStep() || propose() || finishRun());
+      allow delete: if false;
+
+      // Réponses : jamais modifiables ; correction vérifiée par le serveur ; heure fixée par le serveur.
+      match /answers/{aid} {
+        function timingOk(x) {
+          return x.mode == 'step'
+            ? (x.status == 'running' && n().i == x.current
+               && (x.config.sec == 0 || !after(x.qStart, x.config.sec + 5)))
+            : (x.mode == 'race'
+              ? (x.status == 'running' && !after(x.qStart, x.config.total + 5) && !runDone(me()))
+              : (x.status in ['invited', 'running'] && request.time < x.expiresAt
+                 && exists(/databases/$(database)/documents/sessions/$(sid)/runs/$(me())) && !runDone(me())));
+        }
+        allow read: if isPlayer() && me() in sess().players;
+        allow create: if isPlayer()
+          && me() in sess().players
+          && n().keys().hasOnly(['p', 'by', 'i', 'choice', 'correct', 'at'])
+          && n().by == me()
+          && (n().p == me() || (n().p == 'team' && sess().config.answerMode == 'together'))
+          && n().i is int && n().i >= 0 && n().i < sess().items.size()
+          && aid == n().p + '_' + string(n().i)
+          && n().correct == (n().choice == sess().items[n().i].ans)
+          && n().at == request.time
+          && timingOk(sess());
+        allow update, delete: if false;
+      }
+
+      // Partie d’un joueur (challenge simultané ou différé) : début et fin horodatés par le serveur.
+      match /runs/{p} {
+        allow read: if isPlayer() && me() in sess().players;
+        allow create: if isPlayer() && p == me() && me() in sess().players
+          && sess().mode in ['race', 'async'] && sess().status in ['invited', 'running']
+          && n().keys().hasOnly(['startedAt', 'finishedAt'])
+          && n().startedAt == request.time && n().finishedAt == null;
+        allow update: if isPlayer() && p == me()
+          && resource.data.finishedAt == null
+          && n().keys().hasOnly(['startedAt', 'finishedAt'])
+          && n().startedAt == resource.data.startedAt
+          && n().finishedAt == request.time;
+        allow delete: if false;
+      }
+
+      // Discussion pendant la préparation collective.
+      match /messages/{m} {
+        allow read: if isPlayer() && me() in sess().players;
+        allow create: if isPlayer() && me() in sess().players
+          && n().keys().hasOnly(['p', 'text', 'at'])
+          && n().p == me()
+          && n().text is string && n().text.size() > 0 && n().text.size() <= 500
+          && n().at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
