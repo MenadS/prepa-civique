@@ -9,7 +9,8 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Pas de service worker dans l'APK Android : tous les fichiers y sont déjà embarqués.
+if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.MODE !== 'android') {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => undefined);
   });

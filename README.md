@@ -51,6 +51,43 @@ npm run build
 
 Le dossier `dist/` produit par `npm run build` est un site statique (chemins relatifs) : il peut être servi depuis n’importe quel dossier, ou embarqué dans une WebView.
 
+## Application Android (APK)
+
+Le dossier `android/` est un projet [Capacitor](https://capacitorjs.com/) qui embarque l’application dans une application Android fonctionnant hors connexion (identifiant `app.prepacivique.examen`, Android 8.0 minimum).
+
+Prérequis :
+
+- Node.js 24 ou plus récent (exigé par Capacitor 9) ;
+- JDK 21 ;
+- le SDK Android avec la plateforme 37 et les build-tools 37. Le plus simple est d’installer Android Studio. Sinon, indiquez l’emplacement du SDK dans la variable `ANDROID_HOME` ou dans `android/local.properties` (`sdk.dir=…`).
+
+Construire l’APK de test (signé avec la clé de débogage) :
+
+```bash
+npm run apk
+```
+
+L’APK est produit dans `android/app/build/outputs/apk/debug/app-debug.apk`. Sous Windows, lancez `npm run build:android`, puis `gradlew.bat assembleDebug` dans le dossier `android`.
+
+`npm run build:android` compile la version web en mode `android` dans `dist-android/` et la copie dans le projet Android. Ce mode diffère de la version web sur deux points :
+
+- il retire `viewport-fit=cover`, car Android réserve lui-même la place des barres système ;
+- il n’enregistre pas de service worker, car tous les fichiers sont déjà dans l’APK.
+
+Ce qui est propre à Android :
+
+- `MainActivity.java` : le bouton « Retour » ramène à la page précédente de l’application au lieu de la fermer ;
+- `res/` : icônes, écran de démarrage et couleur des barres système (clair et sombre).
+
+Installer l’APK sur un téléphone :
+
+1. Copiez le fichier sur le téléphone et touchez-le.
+2. Autorisez l’installation depuis cette source si le téléphone le demande.
+3. Si Google Play Protect affiche un avertissement, choisissez « Installer quand même ».
+4. Sur Samsung, si l’installation est bloquée, désactivez le temps de l’installation le « Bloqueur automatique » (Paramètres > Sécurité et confidentialité).
+
+Limite actuelle : le bouton « Exporter ma progression » ne fonctionne pas dans l’APK, car la WebView Android ne gère pas les téléchargements. L’importation d’une sauvegarde fonctionne.
+
 ## Organisation du code
 
 ```

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Prépa Civique</string>
+    <string name="title_activity_main">Prépa Civique</string>
+    <string name="package_name">app.prepacivique.examen</string>
+    <string name="custom_url_scheme">app.prepacivique.examen</string>
+</resources>

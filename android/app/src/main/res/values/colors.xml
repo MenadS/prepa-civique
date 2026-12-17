@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fond derrière les barres système : couleur de l'en-tête de l'app. -->
+    <color name="app_surface">#FFFFFF</color>
+    <color name="splash_background">#1F4FA8</color>
+</resources>

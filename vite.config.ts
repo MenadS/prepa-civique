@@ -1,11 +1,19 @@
 import { defineConfig } from 'vitest/config';
+import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// base './' : l'application fonctionne depuis n'importe quel dossier (GitHub Pages, fichier local, WebView Android).
-export default defineConfig({
-  base: './',
-  plugins: [react()],
-  // Un seul paquet JavaScript (≈ 280 ko compressé) : tout le contenu est disponible hors connexion dès le premier chargement.
-  build: { chunkSizeWarningLimit: 1200 },
-  test: { globals: true, environment: 'node' },
+// Version Android (npm run build:android) : la WebView réserve elle-même la place des barres système.
+// On retire donc viewport-fit=cover pour que l'en-tête ne passe pas sous la barre d'état.
+const androidViewport = (): Plugin => ({
+  name: 'android-viewport',
+  transformIndexHtml: (html) => html.replace(', viewport-fit=cover', ''),
 });
+
+// base './' : l'application fonctionne depuis n'importe quel dossier (GitHub Pages, fichier local, WebView Android).
+export default defineConfig(({ mode }) => ({
+  base: './',
+  plugins: [react(), ...(mode === 'android' ? [androidViewport()] : [])],
+  // Un seul paquet JavaScript (≈ 280 ko compressé) : tout le contenu est disponible hors connexion dès le premier chargement.
+  build: { chunkSizeWarningLimit: 1200, outDir: mode === 'android' ? 'dist-android' : 'dist' },
+  test: { globals: true, environment: 'node' },
+}));
