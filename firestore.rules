@@ -1,0 +1,20 @@
+rules_version = '2';
+// Règles de sécurité de la synchronisation (voir docs/SYNCHRONISATION.md).
+// Un document par code : progressions/<SHA-256 du code>. Sans le code, impossible de lire ou de lister.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /progressions/{id} {
+      allow get: if id.matches('^[0-9a-f]{64}$');
+      allow create, update: if id.matches('^[0-9a-f]{64}$')
+        && request.resource.data.keys().hasOnly(['v', 'updated', 'data'])
+        && request.resource.data.v == 1
+        && request.resource.data.updated is int
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 500000;
+      allow list, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

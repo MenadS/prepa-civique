@@ -1770,3 +1770,15 @@ input.input[type='search'] {
 .schema-scroll .schema {
   min-width: 500px;
 }
+
+/* Code de synchronisation */
+.sync-code {
+  font: 600 1.15rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  user-select: all;
+}

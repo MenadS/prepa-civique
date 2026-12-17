@@ -51,6 +51,10 @@ npm run build
 
 Le dossier `dist/` produit par `npm run build` est un site statique (chemins relatifs) : il peut être servi depuis n’importe quel dossier, ou embarqué dans une WebView.
 
+## Synchronisation entre appareils
+
+Avec un simple code (sans compte ni e-mail), la progression peut être partagée entre iPhone, Android et ordinateur. Elle est stockée dans Cloud Firestore (Firebase). Voir [docs/SYNCHRONISATION.md](docs/SYNCHRONISATION.md) pour le fonctionnement, la sécurité et la mise en place du projet Firebase.
+
 ## Application Android (APK)
 
 Le dossier `android/` est un projet [Capacitor](https://capacitorjs.com/) qui embarque l’application dans une application Android fonctionnant hors connexion (identifiant `app.prepacivique.examen`, Android 8.0 minimum).

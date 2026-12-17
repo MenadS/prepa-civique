@@ -81,6 +81,12 @@ function commit(next: State) {
   listeners.forEach((l) => l());
 }
 
+/** Être prévenu de chaque modification de la progression (utilisé par la synchronisation). */
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function getState(): State {
   return state;
 }
@@ -172,6 +178,10 @@ export const actions = {
   },
   reset() {
     commit({ ...EMPTY });
+  },
+  /** Applique la progression fusionnée avec un autre appareil (l’examen en cours reste celui de cet appareil). */
+  applySynced(merged: Pick<State, 'cards' | 'q' | 'exams' | 'days' | 'read'>) {
+    commit({ ...state, ...merged });
   },
   importState(next: State) {
     if (next && next.v === 1) commit({ ...EMPTY, ...next });

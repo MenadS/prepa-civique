@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heatmap, MeterList, ScoreLine, SegBar } from '../components/charts';
+import { SyncCard } from '../components/SyncCard';
 import { PageHead } from '../components/ui';
 import { CHAPTER_BY_ID, CHAPTERS } from '../data/chapters';
 import { QUESTIONS } from '../data/questions';
 import { EXAM_RULES, THEMES } from '../data/themes';
 import { cardSplit, chaptersRead, globalAcc, themeAcc, weakChapters } from '../lib/stats';
 import { actions, streak, useStore, type State } from '../lib/store';
+import { disableSync, syncConfigured, useSyncStatus } from '../lib/sync';
 import { masterySegments } from './Flashcards';
 
 export function ProgressPage() {
@@ -16,6 +18,7 @@ export function ProgressPage() {
   const weak = weakChapters(state, 6);
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
+  const sync = useSyncStatus();
   const best = state.exams.length ? Math.max(...state.exams.map((e) => e.score)) : null;
 
   function exportData() {
@@ -144,11 +147,16 @@ export function ProgressPage() {
         )}
       </section>
 
+      <SyncCard />
+
       <section className="card stack" style={{ gap: '0.6rem' }}>
         <h2 style={{ margin: 0 }}>Mes données</h2>
         <p className="small muted" style={{ margin: 0 }}>
-          La progression est enregistrée uniquement dans ce navigateur, sur cet appareil. Aucune donnée n’est envoyée sur Internet. Sauvegardez-la pour la transférer sur un autre
-          appareil.
+          {sync.code
+            ? 'La progression est enregistrée sur cet appareil et, sous votre code de synchronisation, en ligne. Vous pouvez aussi en garder une copie dans un fichier.'
+            : syncConfigured
+              ? 'La progression est enregistrée uniquement sur cet appareil : rien n’est envoyé sur Internet tant que la synchronisation n’est pas activée. Vous pouvez aussi en garder une copie dans un fichier.'
+              : 'La progression est enregistrée uniquement dans ce navigateur, sur cet appareil. Aucune donnée n’est envoyée sur Internet. Sauvegardez-la pour la transférer sur un autre appareil.'}
         </p>
         <div className="row">
           <button className="btn small" onClick={exportData}>
@@ -171,9 +179,13 @@ export function ProgressPage() {
           <button
             className="btn small ghost"
             onClick={() => {
-              if (window.confirm('Effacer toute la progression (réponses, flashcards, examens) ?')) {
+              const question = sync.code
+                ? 'Effacer toute la progression de cet appareil ? La synchronisation sera arrêtée ici (sinon la progression en ligne reviendrait) ; la progression en ligne est conservée.'
+                : 'Effacer toute la progression (réponses, flashcards, examens) ?';
+              if (window.confirm(question)) {
+                if (sync.code) disableSync();
                 actions.reset();
-                setMsg('Progression effacée.');
+                setMsg(sync.code ? 'Progression effacée sur cet appareil ; synchronisation arrêtée.' : 'Progression effacée.');
               }
             }}
           >

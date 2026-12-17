@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { startSync } from './lib/sync';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -15,3 +16,5 @@ if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.MODE
     navigator.serviceWorker.register('./sw.js').catch(() => undefined);
   });
 }
+
+startSync();
