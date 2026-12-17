@@ -1,0 +1,17 @@
+{
+  "name": "Prépa Civique — examen civique de naturalisation",
+  "short_name": "Prépa Civique",
+  "description": "Réviser l’examen civique à partir du Livret du citoyen 2026 : fiches, QCM, flashcards, examens blancs, frise, cartes et schémas.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#1f4fa8",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
