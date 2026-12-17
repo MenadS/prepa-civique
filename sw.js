@@ -1,5 +1,5 @@
 /* Service worker : l’application reste utilisable hors connexion après un premier chargement. */
-const CACHE = 'prepa-civique-v1';
+const CACHE = 'prepa-civique-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png'];
 
 self.addEventListener('install', (event) => {
