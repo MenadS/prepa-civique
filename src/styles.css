@@ -171,7 +171,7 @@ p {
   display: none;
 }
 .main {
-  padding: 1rem 1rem 6rem;
+  padding: 1rem calc(1rem + env(safe-area-inset-right)) 6rem calc(1rem + env(safe-area-inset-left));
   max-width: 1080px;
   width: 100%;
   margin: 0 auto;
@@ -183,7 +183,8 @@ p {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.6rem 1rem;
+  /* Encoche et barre d'état de l'iPhone (0 ailleurs) */
+  padding: calc(0.6rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) 0.6rem calc(1rem + env(safe-area-inset-left));
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
@@ -235,7 +236,7 @@ p {
   grid-template-columns: repeat(5, 1fr);
   background: var(--surface);
   border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .tabbar a {
   display: flex;
